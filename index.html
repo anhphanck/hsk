@@ -4,6 +4,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <!-- Không gửi Referer cho MỌI request (kể cả thẻ audio). Google TTS trả 404 nếu có Referer,
+       nên thiếu dòng này thì giọng đọc tiếng Trung/tiếng Việt qua Google sẽ bị chặn. -->
+  <meta name="referrer" content="no-referrer">
   <title>Luyện gõ Pinyin HSK</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2620,10 +2623,13 @@
 
     let currentAudio = null;
 
-    // iOS Safari chặn cả Web Speech (speechSynthesis) khi gọi ngoài cử chỉ người dùng →
-    // trên iPhone/iPad cần phát file TTS qua thẻ audio đã mở khoá thay vì dựa vào Web Speech.
-    const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    // Khi trang chạy qua server (Vercel hoặc local) → dùng proxy /api/tts.
+    // Proxy trên máy chủ tải audio TTS hộ nên máy nào cũng nghe được, kể cả khi
+    // điện thoại bị chặn Google (đây là nguyên nhân trước đây chỉ đọc được từ tiếng Trung).
+    const TTS_PROXY = (location.protocol === 'http:' || location.protocol === 'https:') ? '/api/tts' : '';
+    function ttsProxyUrl(lang, text) {
+      return TTS_PROXY + '?lang=' + encodeURIComponent(lang) + '&text=' + encodeURIComponent(text);
+    }
 
     function getCleanTTSWord(text) {
       if (!text || text === '—') return '';
@@ -2710,33 +2716,27 @@
 
       const selectedVoice = voiceSelectEl ? voiceSelectEl.value : 'youdao';
 
-      if (selectedVoice === 'google') {
-        playAudioUrl(
-          `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(cleanText)}&tl=zh-CN&client=tw-ob`,
-          () => {
-            playAudioUrl(
-              `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(cleanText)}&le=zh`,
-              () => speakWithWebSpeech(cleanText, done),
-              done
-            );
-          },
-          done
-        );
-      } else if (selectedVoice === 'youdao' || !selectedVoice) {
-        playAudioUrl(
-          `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(cleanText)}&le=zh`,
-          () => {
-            playAudioUrl(
-              `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(cleanText)}&tl=zh-CN&client=tw-ob`,
-              () => speakWithWebSpeech(cleanText, done),
-              done
-            );
-          },
-          done
-        );
-      } else {
+      // Giọng máy được chọn thủ công → dùng Web Speech trực tiếp
+      if (selectedVoice && selectedVoice !== 'youdao' && selectedVoice !== 'google') {
         speakWithWebSpeech(cleanText, done);
+        return;
       }
+
+      // Proxy (Vercel) đứng đầu để CÂU DÀI vẫn đọc được trên điện thoại bị chặn Google.
+      // (Youdao chỉ đọc được từ ngắn, câu dài trả lỗi 500.)
+      const urls = [];
+      if (TTS_PROXY) urls.push(ttsProxyUrl('zh', cleanText));
+      urls.push(`https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(cleanText)}&tl=zh-CN&client=tw-ob`);
+      urls.push(`https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(cleanText)}&le=zh`);
+
+      const tryNext = (idx) => {
+        if (idx >= urls.length) {
+          speakWithWebSpeech(cleanText, done);
+          return;
+        }
+        playAudioUrl(urls[idx], () => tryNext(idx + 1), done);
+      };
+      tryNext(0);
     }
 
     // ===== RELIABLE WEB SPEECH (polling-based, works on mobile) =====
@@ -2967,8 +2967,6 @@
       if (!clean || (isStopped && isStopped())) return;
 
       const selectedVoice = voiceSelectEl ? voiceSelectEl.value : 'youdao';
-      const youdaoUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&le=zh`;
-      const googleUrl = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(clean)}&tl=zh-CN&client=tw-ob`;
 
       // Giọng máy được chọn thủ công → dùng Web Speech trực tiếp
       if (selectedVoice && selectedVoice !== 'youdao' && selectedVoice !== 'google') {
@@ -2976,15 +2974,20 @@
         return;
       }
 
-      const primary = selectedVoice === 'google' ? googleUrl : youdaoUrl;
-      const secondary = selectedVoice === 'google' ? youdaoUrl : googleUrl;
+      // Proxy (Vercel) đứng đầu để cả TỪ lẫn CÂU DÀI đều đọc được trên điện thoại
+      // bị chặn Google. Youdao chỉ hợp với từ ngắn nên xếp cuối.
+      const urls = [];
+      if (TTS_PROXY) urls.push(ttsProxyUrl('zh', clean));
+      urls.push(`https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(clean)}&tl=zh-CN&client=tw-ob`);
+      urls.push(`https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&le=zh`);
 
-      try {
-        if (await playAudioUrlPromise(primary, 8000, isStopped)) return;
+      for (const url of urls) {
         if (isStopped && isStopped()) return;
-        if (await playAudioUrlPromise(secondary, 8000, isStopped)) return;
-        if (isStopped && isStopped()) return;
-      } catch (e) {}
+        try {
+          if (await playAudioUrlPromise(url, 20000, isStopped)) return;
+        } catch (e) {}
+      }
+      if (isStopped && isStopped()) return;
       await speakWebSpeechPromise(clean, 'zh-CN', ttsVoice, 0.85, 1.05, isStopped);
     }
 
@@ -2993,16 +2996,21 @@
       const clean = text.replace(/\s+/g, ' ').trim();
       if (!clean) return;
 
-      // Trên iOS: Web Speech bị chặn ngoài cử chỉ → phát file TTS tiếng Việt qua
-      // CHÍNH thẻ audio đã mở khoá. Nếu lỗi mới rơi về Web Speech (dự phòng).
-      if (IS_IOS) {
+      // Tiếng Việt: ưu tiên proxy (server tải hộ), rồi Google trực tiếp.
+      // Trước đây chỉ iOS mới phát file TTS nên điện thoại không có giọng tiếng Việt
+      // sẽ im lặng → không nghe được nghĩa tiếng Việt trong "Nghe cả bài".
+      const urls = [];
+      if (TTS_PROXY) urls.push(ttsProxyUrl('vi', clean));
+      urls.push(`https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(clean)}&tl=vi&client=tw-ob`);
+
+      for (const url of urls) {
+        if (isStopped && isStopped()) return;
         try {
-          const viUrl = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(clean)}&tl=vi&client=tw-ob`;
-          if (await playAudioUrlPromise(viUrl, 20000, isStopped)) return;
-          if (isStopped && isStopped()) return;
+          if (await playAudioUrlPromise(url, 20000, isStopped)) return;
         } catch (e) {}
       }
 
+      if (isStopped && isStopped()) return;
       if (typeof speechSynthesis === 'undefined') return;
       const voices = speechSynthesis.getVoices() || [];
       const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('vi')) || null;
