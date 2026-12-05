@@ -2523,6 +2523,10 @@
         sharedAudio = new Audio();
         sharedAudio.setAttribute("playsinline", "");
         sharedAudio.preload = "auto";
+        // Không gửi Referer: Google TTS trả 404 nếu có Referer (trình duyệt luôn gửi)
+        // → đặt no-referrer thì Google TTS mới trả về audio cho cả tiếng Trung lẫn tiếng Việt.
+        try { sharedAudio.setAttribute("referrerpolicy", "no-referrer"); } catch (e) {}
+        try { sharedAudio.referrerPolicy = "no-referrer"; } catch (e) {}
         try { document.body.appendChild(sharedAudio); } catch (e) {}
       }
       return sharedAudio;
@@ -2638,6 +2642,9 @@
       // Gắn vào DOM để iOS Safari / mobile browsers fire sự kiện 'ended' đáng tin cậy
       audio.setAttribute("playsinline", "");
       audio.preload = "auto";
+      // Không gửi Referer để Google TTS không trả 404 (xem getSharedAudio)
+      try { audio.setAttribute("referrerpolicy", "no-referrer"); } catch (e) {}
+      try { audio.referrerPolicy = "no-referrer"; } catch (e) {}
       try { document.body.appendChild(audio); } catch(e) {}
       currentAudio = audio;
 
