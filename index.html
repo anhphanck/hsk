@@ -2604,20 +2604,51 @@
     function playAudioUrl(url, onErrorCallback, onEndCallback) {
       if (currentAudio) {
         try { currentAudio.pause(); currentAudio.currentTime = 0; } catch (e) {}
+        if (currentAudio.parentNode) { try { currentAudio.parentNode.removeChild(currentAudio); } catch(e){} }
         currentAudio = null;
       }
-      currentAudio = new Audio(url);
-      currentAudio.onended = onEndCallback;
+      const audio = new Audio(url);
+      // Gắn vào DOM để iOS Safari / mobile browsers fire sự kiện 'ended' đáng tin cậy
+      audio.setAttribute("playsinline", "");
+      audio.preload = "auto";
+      try { document.body.appendChild(audio); } catch(e) {}
+      currentAudio = audio;
+
       let handled = false;
-      const handleError = () => {
+      let endTimer = null;
+      let loadTimer = null;
+
+      const finish = (isError) => {
         if (handled) return;
         handled = true;
-        if (onErrorCallback) onErrorCallback();
+        if (endTimer) { clearTimeout(endTimer); endTimer = null; }
+        if (loadTimer) { clearTimeout(loadTimer); loadTimer = null; }
+        audio.onended = null;
+        audio.onerror = null;
+        try { audio.pause(); } catch(e) {}
+        if (isError) {
+          if (onErrorCallback) onErrorCallback();
+        } else {
+          if (onEndCallback) onEndCallback();
+        }
       };
-      currentAudio.onerror = handleError;
-      const playPromise = currentAudio.play();
+
+      audio.onended = () => finish(false);
+      audio.onerror = () => finish(true);
+
+      // Timeout load: nếu sau 4s mà audio chưa sẵn sàng (readyState < 2) → URL chậm/bị chặn → fallback
+      loadTimer = setTimeout(() => {
+        try {
+          if (audio.readyState < 2 && audio.paused) finish(true);
+        } catch(e) {}
+      }, 4000);
+
+      // Timeout an toàn: nếu audio không kết thúc trong 12s (treo mạng/URL) → coi như lỗi để fallback
+      endTimer = setTimeout(() => finish(true), 12000);
+
+      const playPromise = audio.play();
       if (playPromise !== undefined) {
-        playPromise.catch(handleError);
+        playPromise.catch(() => finish(true));
       }
     }
 
@@ -2674,56 +2705,78 @@
       }
     }
 
-    function speakWithWebSpeech(cleanText, onEndCallback) {
+    // ===== RELIABLE WEB SPEECH (polling-based, works on mobile) =====
+    // Event 'onend' của SpeechSynthesisUtterance không đáng tin cậy trên điện thoại
+    // (iOS Safari, một số Android). Dùng polling speechSynthesis.speaking thay thế.
+    function speakWebSpeechReliable(text, lang, rate, pitch, voice, onEndCallback) {
       if (typeof speechSynthesis === 'undefined') {
         if (onEndCallback) onEndCallback();
         return;
       }
-      const utt = new SpeechSynthesisUtterance(cleanText);
-      utt.lang = 'zh-CN';
-      utt.rate = 0.85;
-      utt.pitch = 1.05;
-      if (ttsVoice) utt.voice = ttsVoice;
-      utt.onend = onEndCallback;
-      utt.onerror = onEndCallback;
+
+      let finished = false;
+      let pollTimer = null;
+      let maxTimer = null;
+      let startTimer = null;
+      let everStarted = false;
+
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        if (maxTimer) { clearTimeout(maxTimer); maxTimer = null; }
+        if (startTimer) { clearTimeout(startTimer); startTimer = null; }
+        if (onEndCallback) onEndCallback();
+      };
+
+      // Xoá mọi utterance cũ đang đợi/đang phát và resume (tránh kẹt trên mobile)
+      try { speechSynthesis.cancel(); } catch (e) {}
+      try { if (speechSynthesis.paused) speechSynthesis.resume(); } catch (e) {}
+
+      const utt = new SpeechSynthesisUtterance(text);
+      utt.lang = lang;
+      if (rate) utt.rate = rate;
+      if (pitch) utt.pitch = pitch;
+      if (voice) utt.voice = voice;
+      utt.onend = finish;
+      utt.onerror = finish;
+
       try {
         speechSynthesis.speak(utt);
       } catch (e) {
-        if (onEndCallback) onEndCallback();
+        finish();
+        return;
       }
+
+      // Một số trình duyệt mobile cần resume() ngay sau speak()
+      try { if (speechSynthesis.paused) speechSynthesis.resume(); } catch (e) {}
+
+      // Polling: phát hiện khi speechSynthesis.speaking chuyển từ true → false
+      pollTimer = setInterval(() => {
+        try {
+          if (speechSynthesis.speaking) {
+            everStarted = true;
+          } else if (everStarted) {
+            finish();
+          }
+        } catch (e) {}
+      }, 200);
+
+      // Nếu sau 3s mà chưa bao giờ speaking → TTS không chạy được (thiếu giọng đọc) → kết thúc luôn
+      startTimer = setTimeout(() => {
+        if (!everStarted) finish();
+      }, 3000);
+
+      // Timeout tối đa phòng trường hợp speaking kẹt ở true
+      maxTimer = setTimeout(finish, 15000);
+    }
+
+    function speakWithWebSpeech(cleanText, onEndCallback) {
+      speakWebSpeechReliable(cleanText, 'zh-CN', 0.85, 1.05, ttsVoice, onEndCallback);
     }
 
     function speakWord(text) {
       speakChineseText(text, el.speakBtn);
-    }
-
-    // ===== VIETNAMESE TTS (for reading word meanings) =====
-    function speakVietnameseText(text, onEndCallback) {
-      unlockMobileAudio();
-      if (!text) {
-        if (onEndCallback) onEndCallback();
-        return;
-      }
-      if (typeof speechSynthesis === 'undefined') {
-        if (onEndCallback) onEndCallback();
-        return;
-      }
-      try { speechSynthesis.cancel(); } catch (e) {}
-
-      const utt = new SpeechSynthesisUtterance(text);
-      utt.lang = 'vi-VN';
-      utt.rate = 0.92;
-      utt.pitch = 1.0;
-      const voices = speechSynthesis.getVoices() || [];
-      const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('vi'));
-      if (viVoice) utt.voice = viVoice;
-      utt.onend = onEndCallback;
-      utt.onerror = onEndCallback;
-      try {
-        speechSynthesis.speak(utt);
-      } catch (e) {
-        if (onEndCallback) onEndCallback();
-      }
     }
 
     // ===== PROMISE HELPERS for sequential playback =====
@@ -2731,37 +2784,183 @@
       return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    function speakChinesePromise(text) {
+    // Dừng audio file đang phát và giải phóng file đang tải (không đụng giọng đọc).
+    function stopAudioElement() {
+      if (currentAudio) {
+        try { currentAudio.pause(); } catch (e) {}
+        try { currentAudio.removeAttribute("src"); } catch (e) {}
+        try { currentAudio.load(); } catch (e) {}
+        if (currentAudio.parentNode) { try { currentAudio.parentNode.removeChild(currentAudio); } catch (e) {} }
+        currentAudio = null;
+      }
+    }
+
+    // Dừng NGAY mọi nguồn âm thanh (audio file + giọng đọc).
+    // Gọi trước mỗi phân đoạn để không bao giờ chồng tiếng (chập trờn).
+    function hardStopAudio() {
+      stopAudioElement();
+      if (typeof speechSynthesis !== 'undefined') {
+        try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {}
+      }
+    }
+
+    // Phát 1 URL audio. LUÔN resolve (true = phát xong, false = không phát được).
+    // - Không bao giờ treo (watchdog theo thời lượng file).
+    // - Nếu file đã phát được thì không fallback nữa → tránh chồng 2 tiếng.
+    function playAudioUrlPromise(url, maxMs, isStopped) {
       return new Promise((resolve) => {
+        if (isStopped && isStopped()) { resolve(false); return; }
+
+        hardStopAudio();
+
         let settled = false;
-        const done = () => { if (!settled) { settled = true; resolve(); } };
-        const safety = setTimeout(done, 12000);
-        speakChineseText(text, null, () => { clearTimeout(safety); done(); });
+        let endTimer = null;
+        let loadTimer = null;
+        let stopTimer = null;
+        let started = false;
+
+        const audio = new Audio();
+        audio.setAttribute("playsinline", "");
+        audio.preload = "auto";
+        try { document.body.appendChild(audio); } catch (e) {}
+        currentAudio = audio;
+
+        const finish = (ok) => {
+          if (settled) return;
+          settled = true;
+          if (endTimer) clearTimeout(endTimer);
+          if (loadTimer) clearTimeout(loadTimer);
+          if (stopTimer) clearInterval(stopTimer);
+          audio.onended = null;
+          audio.onerror = null;
+          audio.onplaying = null;
+          audio.ondurationchange = null;
+          try { audio.pause(); } catch (e) {}
+          try { audio.removeAttribute("src"); } catch (e) {}
+          try { audio.load(); } catch (e) {}
+          if (audio.parentNode) { try { audio.parentNode.removeChild(audio); } catch (e) {} }
+          if (currentAudio === audio) currentAudio = null;
+          resolve(ok);
+        };
+
+        audio.onplaying = () => { started = true; };
+        audio.onended = () => finish(true);
+        audio.onerror = () => { if (!started) finish(false); };
+        // Khi biết thời lượng file → đặt watchdog sát thời lượng để không bị khoảng lặng dài
+        audio.ondurationchange = () => {
+          try {
+            if (started && audio.duration && isFinite(audio.duration)) {
+              if (endTimer) clearTimeout(endTimer);
+              endTimer = setTimeout(() => finish(true), audio.duration * 1000 + 800);
+            }
+          } catch (e) {}
+        };
+
+        // Sau 3s mà vẫn chưa phát được (URL chậm/bị chặn) → fallback
+        loadTimer = setTimeout(() => { if (!started) finish(false); }, 3000);
+        // Watchdog tối đa → tránh treo
+        endTimer = setTimeout(() => finish(started), maxMs || 8000);
+        // Người dùng bấm Dừng → thoát ngay lập tức
+        if (isStopped) stopTimer = setInterval(() => { if (isStopped()) finish(false); }, 100);
+
+        audio.src = url;
+        const p = audio.play();
+        if (p && p.catch) p.catch(() => { if (!started) finish(false); });
       });
     }
 
-    function speakVietnamesePromise(text) {
+    // Đọc bằng Web Speech API. LUÔN resolve (watchdog theo độ dài câu).
+    function speakWebSpeechPromise(text, lang, voice, rate, pitch, isStopped) {
       return new Promise((resolve) => {
-        let settled = false;
-        const done = () => { if (!settled) { settled = true; resolve(); } };
-        const safety = setTimeout(done, 12000);
-        speakVietnameseText(text, () => { clearTimeout(safety); done(); });
+        if (typeof speechSynthesis === 'undefined' || !text || (isStopped && isStopped())) { resolve(); return; }
+
+        // Chỉ dừng audio file (không cancel giọng đọc) để tránh lỗi Chrome cancel-rồi-speak
+        stopAudioElement();
+
+        let finished = false;
+        let pollTimer = null;
+        let startTimer = null;
+        let maxTimer = null;
+        let everStarted = false;
+
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          if (pollTimer) clearInterval(pollTimer);
+          if (startTimer) clearTimeout(startTimer);
+          if (maxTimer) clearTimeout(maxTimer);
+          resolve();
+        };
+
+        const utt = new SpeechSynthesisUtterance(text);
+        utt.lang = lang;
+        if (rate) utt.rate = rate;
+        if (pitch) utt.pitch = pitch;
+        if (voice) utt.voice = voice;
+        utt.onend = finish;
+        utt.onerror = finish;
+
+        try { speechSynthesis.speak(utt); } catch (e) { finish(); return; }
+        try { if (speechSynthesis.paused) speechSynthesis.resume(); } catch (e) {}
+
+        // Watchdog: 4s đến 12s tuỳ độ dài văn bản
+        const maxMs = Math.min(12000, Math.max(4000, text.length * 450 + 4000));
+        maxTimer = setTimeout(finish, maxMs);
+
+        // Nếu sau 2s giọng đọc chưa bắt đầu → bỏ qua (tránh khoảng lặng dài)
+        startTimer = setTimeout(() => { if (!everStarted) finish(); }, 2000);
+
+        pollTimer = setInterval(() => {
+          try {
+            if (isStopped && isStopped()) { finish(); return; }
+            if (speechSynthesis.speaking) everStarted = true;
+            else if (everStarted) finish();
+          } catch (e) {}
+        }, 150);
       });
+    }
+
+    async function speakChinesePromise(text, isStopped) {
+      const clean = getCleanTTSWord(text);
+      if (!clean || (isStopped && isStopped())) return;
+
+      const selectedVoice = voiceSelectEl ? voiceSelectEl.value : 'youdao';
+      const youdaoUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&le=zh`;
+      const googleUrl = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(clean)}&tl=zh-CN&client=tw-ob`;
+
+      // Giọng máy được chọn thủ công → dùng Web Speech trực tiếp
+      if (selectedVoice && selectedVoice !== 'youdao' && selectedVoice !== 'google') {
+        await speakWebSpeechPromise(clean, 'zh-CN', ttsVoice, 0.85, 1.05, isStopped);
+        return;
+      }
+
+      const primary = selectedVoice === 'google' ? googleUrl : youdaoUrl;
+      const secondary = selectedVoice === 'google' ? youdaoUrl : googleUrl;
+
+      try {
+        if (await playAudioUrlPromise(primary, 8000, isStopped)) return;
+        if (isStopped && isStopped()) return;
+        if (await playAudioUrlPromise(secondary, 8000, isStopped)) return;
+        if (isStopped && isStopped()) return;
+      } catch (e) {}
+      await speakWebSpeechPromise(clean, 'zh-CN', ttsVoice, 0.85, 1.05, isStopped);
+    }
+
+    async function speakVietnamesePromise(text, isStopped) {
+      if (!text || typeof speechSynthesis === 'undefined' || (isStopped && isStopped())) return;
+      const voices = speechSynthesis.getVoices() || [];
+      const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('vi')) || null;
+      await speakWebSpeechPromise(text, 'vi-VN', viVoice, 0.92, 1.0, isStopped);
     }
 
     // ===== LESSON AUDIO PLAYBACK (Từ → Nghĩa → Ví dụ) =====
     let lessonAudioPlaying = false;
     let lessonAudioStopRequested = false;
     let lessonAudioTimer = null;
+    let lessonPlaybackToken = 0; // tăng mỗi lần Dừng/đổi bài để vô hiệu hoá luồng đang chạy
 
     function stopAllAudio() {
-      if (currentAudio) {
-        try { currentAudio.pause(); currentAudio.currentTime = 0; } catch (e) {}
-        currentAudio = null;
-      }
-      if (typeof speechSynthesis !== 'undefined') {
-        try { speechSynthesis.cancel(); } catch (e) {}
-      }
+      hardStopAudio();
       if (lessonAudioTimer) {
         clearTimeout(lessonAudioTimer);
         lessonAudioTimer = null;
@@ -2794,6 +2993,7 @@
 
     function stopLessonAudio() {
       lessonAudioStopRequested = true;
+      lessonPlaybackToken++; // vô hiệu hoá mọi phân đoạn đang chờ
       stopAllAudio();
       lessonAudioPlaying = false;
       updatePlayLessonButton();
@@ -2808,47 +3008,62 @@
       const words = getActiveLessonWords();
       if (!words || words.length === 0) return;
 
+      const myToken = ++lessonPlaybackToken;
+      // Đã dừng khi: cờ dừng bật, hoặc có lượt phát mới hơn thay thế
+      const isStopped = () => lessonAudioStopRequested || myToken !== lessonPlaybackToken;
+
       lessonAudioPlaying = true;
       lessonAudioStopRequested = false;
       updatePlayLessonButton();
 
       for (let i = 0; i < words.length; i++) {
-        if (lessonAudioStopRequested) break;
+        if (isStopped()) break;
 
         const word = words[i];
         if (!word) continue;
 
-        highlightVocabItem(word.word);
+        try {
+          highlightVocabItem(word.word);
 
-        // 1. Đọc từ tiếng Trung
-        await speakChinesePromise(word.word);
-        if (lessonAudioStopRequested) break;
-        await sleep(350);
-
-        // 2. Đọc nghĩa tiếng Việt
-        const meaning = (word.meanings || []).join("; ");
-        if (meaning) {
-          await speakVietnamesePromise(meaning);
-          if (lessonAudioStopRequested) break;
+          // 1. Đọc từ tiếng Trung
+          await speakChinesePromise(word.word, isStopped);
+          if (isStopped()) break;
           await sleep(350);
-        }
+          if (isStopped()) break;
 
-        // 3. Đọc câu ví dụ tiếng Trung (ví dụ đầu tiên)
-        if (word.examples && word.examples.length > 0 && word.examples[0].sentence) {
-          const firstSentence = word.examples[0].sentence.split(/\n+/)[0].trim();
-          if (firstSentence) {
-            await speakChinesePromise(firstSentence);
-            if (lessonAudioStopRequested) break;
-            await sleep(500);
+          // 2. Đọc nghĩa tiếng Việt
+          const meaning = (word.meanings || []).join("; ");
+          if (meaning) {
+            await speakVietnamesePromise(meaning, isStopped);
+            if (isStopped()) break;
+            await sleep(350);
+            if (isStopped()) break;
           }
+
+          // 3. Đọc câu ví dụ tiếng Trung (ví dụ đầu tiên)
+          if (word.examples && word.examples.length > 0 && word.examples[0].sentence) {
+            const firstSentence = word.examples[0].sentence.split(/\n+/)[0].trim();
+            if (firstSentence) {
+              await speakChinesePromise(firstSentence, isStopped);
+              if (isStopped()) break;
+              await sleep(500);
+            }
+          }
+        } catch (e) {
+          // Một từ lỗi không được làm dừng toàn bộ bài
+          console.warn("Lesson audio error on word:", word && word.word, e);
         }
       }
 
-      lessonAudioPlaying = false;
-      lessonAudioStopRequested = false;
-      updatePlayLessonButton();
-      // Highlight lại từ hiện tại của vòng luyện
-      updateVocabListHighlight();
+      // Chỉ cập nhật trạng thái nếu đây vẫn là lượt phát hiện tại
+      // (tránh lượt cũ ghi đè khi người dùng đã bắt đầu lượt mới)
+      if (myToken === lessonPlaybackToken) {
+        lessonAudioPlaying = false;
+        lessonAudioStopRequested = false;
+        updatePlayLessonButton();
+        // Highlight lại từ hiện tại của vòng luyện
+        updateVocabListHighlight();
+      }
     }
 
     let VOCAB = HSK_DATA["1"];
