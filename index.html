@@ -2512,29 +2512,51 @@
     }
 
     let mobileAudioUnlocked = false;
+
+    // MỘT thẻ <audio> DUY NHẤT được "mở khoá" trong cử chỉ người dùng đầu tiên rồi TÁI SỬ DỤNG
+    // cho mọi lần phát sau. Đây là yêu cầu bắt buộc của iOS Safari: nếu tạo new Audio() mới
+    // (phát ngoài cử chỉ) thì chỉ tiếng đầu kêu được, các tiếng sau bị chặn → im.
+    const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==";
+    let sharedAudio = null;
+    function getSharedAudio() {
+      if (!sharedAudio) {
+        sharedAudio = new Audio();
+        sharedAudio.setAttribute("playsinline", "");
+        sharedAudio.preload = "auto";
+        try { document.body.appendChild(sharedAudio); } catch (e) {}
+      }
+      return sharedAudio;
+    }
+
     function unlockMobileAudio() {
       if (mobileAudioUnlocked) return;
       mobileAudioUnlocked = true;
 
-      // Unlock HTML5 Audio engine on mobile browsers
+      // Mở khoá CHÍNH thẻ audio sẽ tái sử dụng. Nếu thẻ đang phát nội dung thật
+      // (người dùng vừa bấm nút phát) thì KHÔNG ghi đè src để không cắt tiếng.
       try {
-        const silentAudio = new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==");
-        silentAudio.play().then(() => {
-          silentAudio.pause();
-        }).catch(() => {});
+        const a = getSharedAudio();
+        const busy = !a.paused && a.src && a.src.indexOf("data:audio") !== 0;
+        if (!busy) {
+          a.src = SILENT_WAV;
+          const p = a.play();
+          if (p && p.catch) p.catch(() => {});
+        }
       } catch (e) {}
 
-      // Warm up Web Speech API on mobile Safari
+      // "Warm up" Web Speech API trên iOS Safari (không cancel ngay để không mất tác dụng mở khoá)
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try {
-          const emptyUtt = new SpeechSynthesisUtterance("");
-          speechSynthesis.speak(emptyUtt);
-          speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(" ");
+          u.volume = 0;
+          speechSynthesis.speak(u);
         } catch (e) {}
       }
     }
-    document.addEventListener("touchstart", unlockMobileAudio, { passive: true });
-    document.addEventListener("click", unlockMobileAudio, { passive: true });
+    // capture: true → chạy TRƯỚC handler của nút, để mở khoá xong mới phát tiếng thật
+    // (nếu chạy sau sẽ ghi đè src và cắt mất từ đầu tiên).
+    document.addEventListener("touchstart", unlockMobileAudio, { passive: true, capture: true });
+    document.addEventListener("click", unlockMobileAudio, { passive: true, capture: true });
 
     function loadVoices() {
       const voices = (typeof speechSynthesis !== 'undefined') ? speechSynthesis.getVoices() : [];
@@ -2593,6 +2615,11 @@
     }
 
     let currentAudio = null;
+
+    // iOS Safari chặn cả Web Speech (speechSynthesis) khi gọi ngoài cử chỉ người dùng →
+    // trên iPhone/iPad cần phát file TTS qua thẻ audio đã mở khoá thay vì dựa vào Web Speech.
+    const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
     function getCleanTTSWord(text) {
       if (!text || text === '—') return '';
@@ -2785,14 +2812,23 @@
     }
 
     // Dừng audio file đang phát và giải phóng file đang tải (không đụng giọng đọc).
+    // QUAN TRỌNG cho iOS: KHÔNG gỡ thẻ audio chia sẻ khỏi DOM, vì iOS sẽ mất trạng thái
+    // "đã mở khoá" và chặn mọi play() sau đó. Chỉ pause + đưa src về file câm để ngắt tải.
     function stopAudioElement() {
-      if (currentAudio) {
+      const shared = sharedAudio;
+      if (shared) {
+        try { shared.pause(); } catch (e) {}
+        try { shared.currentTime = 0; } catch (e) {}
+        try { shared.src = SILENT_WAV; } catch (e) {}
+      }
+      // Thẻ audio cũ (nếu có) do playAudioUrl tạo riêng → gỡ hẳn khỏi DOM
+      if (currentAudio && currentAudio !== shared) {
         try { currentAudio.pause(); } catch (e) {}
         try { currentAudio.removeAttribute("src"); } catch (e) {}
         try { currentAudio.load(); } catch (e) {}
         if (currentAudio.parentNode) { try { currentAudio.parentNode.removeChild(currentAudio); } catch (e) {} }
-        currentAudio = null;
       }
+      currentAudio = null;
     }
 
     // Dừng NGAY mọi nguồn âm thanh (audio file + giọng đọc).
@@ -2819,10 +2855,10 @@
         let stopTimer = null;
         let started = false;
 
-        const audio = new Audio();
-        audio.setAttribute("playsinline", "");
-        audio.preload = "auto";
-        try { document.body.appendChild(audio); } catch (e) {}
+        // Dùng thẻ audio CHIA SẺ đã được "mở khoá" trong cử chỉ người dùng đầu tiên.
+        // iOS Safari chặn play() ngoài cử chỉ nếu là thẻ MỚI (new Audio) → chỉ tiếng đầu kêu,
+        // các tiếng sau bị chặn → im. Dùng lại thẻ cũ đã mở khoá thì phát được mọi phân đoạn.
+        const audio = getSharedAudio();
         currentAudio = audio;
 
         const finish = (ok) => {
@@ -2836,9 +2872,8 @@
           audio.onplaying = null;
           audio.ondurationchange = null;
           try { audio.pause(); } catch (e) {}
-          try { audio.removeAttribute("src"); } catch (e) {}
-          try { audio.load(); } catch (e) {}
-          if (audio.parentNode) { try { audio.parentNode.removeChild(audio); } catch (e) {} }
+          // Ngắt tải file hiện tại nhưng GIỮ thẻ trong DOM để iOS không khoá lại
+          try { audio.src = SILENT_WAV; } catch (e) {}
           if (currentAudio === audio) currentAudio = null;
           resolve(ok);
         };
@@ -2947,10 +2982,24 @@
     }
 
     async function speakVietnamesePromise(text, isStopped) {
-      if (!text || typeof speechSynthesis === 'undefined' || (isStopped && isStopped())) return;
+      if (!text || (isStopped && isStopped())) return;
+      const clean = text.replace(/\s+/g, ' ').trim();
+      if (!clean) return;
+
+      // Trên iOS: Web Speech bị chặn ngoài cử chỉ → phát file TTS tiếng Việt qua
+      // CHÍNH thẻ audio đã mở khoá. Nếu lỗi mới rơi về Web Speech (dự phòng).
+      if (IS_IOS) {
+        try {
+          const viUrl = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(clean)}&tl=vi&client=tw-ob`;
+          if (await playAudioUrlPromise(viUrl, 20000, isStopped)) return;
+          if (isStopped && isStopped()) return;
+        } catch (e) {}
+      }
+
+      if (typeof speechSynthesis === 'undefined') return;
       const voices = speechSynthesis.getVoices() || [];
       const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('vi')) || null;
-      await speakWebSpeechPromise(text, 'vi-VN', viVoice, 0.92, 1.0, isStopped);
+      await speakWebSpeechPromise(clean, 'vi-VN', viVoice, 0.92, 1.0, isStopped);
     }
 
     // ===== LESSON AUDIO PLAYBACK (Từ → Nghĩa → Ví dụ) =====
