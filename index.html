@@ -151,6 +151,35 @@
       border-color: rgba(59, 130, 246, 0.35);
     }
 
+    /* ===== PLAY LESSON BUTTON ===== */
+    .btn-play-lesson {
+      background: rgba(34, 197, 94, 0.12);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, box-shadow 0.2s, color 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn-play-lesson:hover {
+      background: rgba(34, 197, 94, 0.22);
+      border-color: rgba(34, 197, 94, 0.55);
+      box-shadow: 0 0 14px rgba(34, 197, 94, 0.2);
+    }
+
+    .btn-play-lesson.playing {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: var(--error);
+      color: #fca5a5;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+      animation: pulse-ring 1.2s ease-in-out infinite;
+    }
+
     /* ===== VOICE SELECT DROPDOWN ===== */
     .voice-select {
       background: var(--surface-2);
@@ -1284,6 +1313,11 @@
         font-size: 0.78rem;
       }
 
+      .btn-play-lesson {
+        padding: 6px 10px;
+        font-size: 0.78rem;
+      }
+
       .btn-review {
         padding: 6px 10px;
         font-size: 0.78rem;
@@ -2146,6 +2180,7 @@
       </div>
       <div class="header-actions">
         <select class="voice-select" id="voiceSelect" title="Chọn giọng phát âm (🔊)"></select>
+        <button class="btn-play-lesson" id="playLessonBtn" type="button" title="Nghe toàn bộ bài: từ tiếng Trung → nghĩa tiếng Việt → câu ví dụ">🔊 Nghe cả bài</button>
         <button class="btn-review hidden" id="reviewBtn" type="button">
           🔖 Ôn lại <span class="review-count" id="reviewCount">0</span>
         </button>
@@ -2586,10 +2621,13 @@
       }
     }
 
-    function speakChineseText(text, btnEl) {
+    function speakChineseText(text, btnEl, onEndCallback) {
       unlockMobileAudio();
       const cleanText = getCleanTTSWord(text);
-      if (!cleanText) return;
+      if (!cleanText) {
+        if (onEndCallback) onEndCallback();
+        return;
+      }
 
       if (currentAudio) {
         try { currentAudio.pause(); currentAudio.currentTime = 0; } catch (e) {}
@@ -2600,8 +2638,9 @@
 
       if (btnEl) btnEl.classList.add('speaking');
 
-      const stopBtnAnimation = () => {
+      const done = () => {
         if (btnEl) btnEl.classList.remove('speaking');
+        if (onEndCallback) onEndCallback();
       };
 
       const selectedVoice = voiceSelectEl ? voiceSelectEl.value : 'youdao';
@@ -2612,11 +2651,11 @@
           () => {
             playAudioUrl(
               `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(cleanText)}&le=zh`,
-              () => speakWithWebSpeech(cleanText, stopBtnAnimation),
-              stopBtnAnimation
+              () => speakWithWebSpeech(cleanText, done),
+              done
             );
           },
-          stopBtnAnimation
+          done
         );
       } else if (selectedVoice === 'youdao' || !selectedVoice) {
         playAudioUrl(
@@ -2624,14 +2663,14 @@
           () => {
             playAudioUrl(
               `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(cleanText)}&tl=zh-CN&client=tw-ob`,
-              () => speakWithWebSpeech(cleanText, stopBtnAnimation),
-              stopBtnAnimation
+              () => speakWithWebSpeech(cleanText, done),
+              done
             );
           },
-          stopBtnAnimation
+          done
         );
       } else {
-        speakWithWebSpeech(cleanText, stopBtnAnimation);
+        speakWithWebSpeech(cleanText, done);
       }
     }
 
@@ -2656,6 +2695,160 @@
 
     function speakWord(text) {
       speakChineseText(text, el.speakBtn);
+    }
+
+    // ===== VIETNAMESE TTS (for reading word meanings) =====
+    function speakVietnameseText(text, onEndCallback) {
+      unlockMobileAudio();
+      if (!text) {
+        if (onEndCallback) onEndCallback();
+        return;
+      }
+      if (typeof speechSynthesis === 'undefined') {
+        if (onEndCallback) onEndCallback();
+        return;
+      }
+      try { speechSynthesis.cancel(); } catch (e) {}
+
+      const utt = new SpeechSynthesisUtterance(text);
+      utt.lang = 'vi-VN';
+      utt.rate = 0.92;
+      utt.pitch = 1.0;
+      const voices = speechSynthesis.getVoices() || [];
+      const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('vi'));
+      if (viVoice) utt.voice = viVoice;
+      utt.onend = onEndCallback;
+      utt.onerror = onEndCallback;
+      try {
+        speechSynthesis.speak(utt);
+      } catch (e) {
+        if (onEndCallback) onEndCallback();
+      }
+    }
+
+    // ===== PROMISE HELPERS for sequential playback =====
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function speakChinesePromise(text) {
+      return new Promise((resolve) => {
+        let settled = false;
+        const done = () => { if (!settled) { settled = true; resolve(); } };
+        const safety = setTimeout(done, 12000);
+        speakChineseText(text, null, () => { clearTimeout(safety); done(); });
+      });
+    }
+
+    function speakVietnamesePromise(text) {
+      return new Promise((resolve) => {
+        let settled = false;
+        const done = () => { if (!settled) { settled = true; resolve(); } };
+        const safety = setTimeout(done, 12000);
+        speakVietnameseText(text, () => { clearTimeout(safety); done(); });
+      });
+    }
+
+    // ===== LESSON AUDIO PLAYBACK (Từ → Nghĩa → Ví dụ) =====
+    let lessonAudioPlaying = false;
+    let lessonAudioStopRequested = false;
+    let lessonAudioTimer = null;
+
+    function stopAllAudio() {
+      if (currentAudio) {
+        try { currentAudio.pause(); currentAudio.currentTime = 0; } catch (e) {}
+        currentAudio = null;
+      }
+      if (typeof speechSynthesis !== 'undefined') {
+        try { speechSynthesis.cancel(); } catch (e) {}
+      }
+      if (lessonAudioTimer) {
+        clearTimeout(lessonAudioTimer);
+        lessonAudioTimer = null;
+      }
+    }
+
+    function highlightVocabItem(wordStr) {
+      el.vocabList.querySelectorAll(".vocab-item").forEach((row) => {
+        row.classList.toggle("current", row.dataset.word === wordStr);
+      });
+      const active = el.vocabList.querySelector(".vocab-item.current");
+      if (active && el.sidebar.classList.contains("open")) {
+        active.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    }
+
+    function updatePlayLessonButton() {
+      const btn = document.getElementById("playLessonBtn");
+      if (!btn) return;
+      if (lessonAudioPlaying) {
+        btn.innerHTML = "⏹ Dừng nghe";
+        btn.classList.add("playing");
+        btn.title = "Dừng phát âm cả bài";
+      } else {
+        btn.innerHTML = "🔊 Nghe cả bài";
+        btn.classList.remove("playing");
+        btn.title = "Nghe toàn bộ bài: từ tiếng Trung → nghĩa tiếng Việt → câu ví dụ";
+      }
+    }
+
+    function stopLessonAudio() {
+      lessonAudioStopRequested = true;
+      stopAllAudio();
+      lessonAudioPlaying = false;
+      updatePlayLessonButton();
+    }
+
+    async function playLessonAudio() {
+      if (lessonAudioPlaying) {
+        stopLessonAudio();
+        return;
+      }
+
+      const words = getActiveLessonWords();
+      if (!words || words.length === 0) return;
+
+      lessonAudioPlaying = true;
+      lessonAudioStopRequested = false;
+      updatePlayLessonButton();
+
+      for (let i = 0; i < words.length; i++) {
+        if (lessonAudioStopRequested) break;
+
+        const word = words[i];
+        if (!word) continue;
+
+        highlightVocabItem(word.word);
+
+        // 1. Đọc từ tiếng Trung
+        await speakChinesePromise(word.word);
+        if (lessonAudioStopRequested) break;
+        await sleep(350);
+
+        // 2. Đọc nghĩa tiếng Việt
+        const meaning = (word.meanings || []).join("; ");
+        if (meaning) {
+          await speakVietnamesePromise(meaning);
+          if (lessonAudioStopRequested) break;
+          await sleep(350);
+        }
+
+        // 3. Đọc câu ví dụ tiếng Trung (ví dụ đầu tiên)
+        if (word.examples && word.examples.length > 0 && word.examples[0].sentence) {
+          const firstSentence = word.examples[0].sentence.split(/\n+/)[0].trim();
+          if (firstSentence) {
+            await speakChinesePromise(firstSentence);
+            if (lessonAudioStopRequested) break;
+            await sleep(500);
+          }
+        }
+      }
+
+      lessonAudioPlaying = false;
+      lessonAudioStopRequested = false;
+      updatePlayLessonButton();
+      // Highlight lại từ hiện tại của vòng luyện
+      updateVocabListHighlight();
     }
 
     let VOCAB = HSK_DATA["1"];
@@ -2711,6 +2904,7 @@
 
     function startReviewMode() {
       if (reviewMap.size === 0) return;
+      stopLessonAudio();
       isReviewMode = true;
 
       // Show review UI
@@ -2733,6 +2927,7 @@
     }
 
     function exitReviewMode() {
+      stopLessonAudio();
       isReviewMode = false;
       el.reviewBanner.classList.remove('show');
       el.levelSelector.style.display = '';
@@ -3225,6 +3420,8 @@
       const word = getCurrentWord();
       if (!word || advancing) return;
 
+      stopLessonAudio();
+
       const rawInput = el.pinyinInput.value.trim();
       if (!rawInput) return;
 
@@ -3263,6 +3460,7 @@
     }
 
     function startNewRound() {
+      stopLessonAudio();
       if (isReviewMode) {
         VOCAB = [...reviewMap.values()];
         queue = shuffle(VOCAB);
@@ -3275,6 +3473,7 @@
     }
 
     function setLevel(level) {
+      stopLessonAudio();
       currentLevel = level;
       try { localStorage.setItem('hsk_last_level', level); } catch (e) { }
 
@@ -3361,6 +3560,7 @@
     });
 
     el.speakBtn.addEventListener("click", () => {
+      stopLessonAudio();
       const word = getCurrentWord();
       if (word) speakWord(word.word);
     });
@@ -3381,6 +3581,12 @@
     el.submitBtn.addEventListener("click", () => {
       checkAnswer();
     });
+
+    // Play whole lesson button
+    const playLessonBtnEl = document.getElementById("playLessonBtn");
+    if (playLessonBtnEl) {
+      playLessonBtnEl.addEventListener("click", playLessonAudio);
+    }
 
     el.openListBtn.addEventListener("click", openVocabList);
     el.closeListBtn.addEventListener("click", closeVocabList);
@@ -3444,6 +3650,7 @@
     el.vocabSearch.addEventListener("input", renderVocabList);
 
     el.skipBtn.addEventListener("click", () => {
+      stopLessonAudio();
       // Only add to review when skipping in normal mode (not in review mode, where the word is already there)
       if (!isReviewMode) {
         addToReview(getCurrentWord());
