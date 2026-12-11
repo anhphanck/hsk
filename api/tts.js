@@ -38,13 +38,16 @@ module.exports = async (req, res) => {
     const text = (u.searchParams.get('text') || '').trim();
     let lang = u.searchParams.get('lang') || 'zh';
     if (!text) { res.statusCode = 400; res.end('missing text'); return; }
-    if (lang !== 'zh' && lang !== 'vi') lang = 'zh';
+    if (lang !== 'zh' && lang !== 'vi' && lang !== 'en') lang = 'zh';
 
     const q = encodeURIComponent(text);
     const candidates = [];
     if (lang === 'vi') {
       candidates.push('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=' + q);
       candidates.push('https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=vi&q=' + q);
+    } else if (lang === 'en') {
+      candidates.push('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q=' + q);
+      candidates.push('https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=en&q=' + q);
     } else {
       candidates.push('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=zh-CN&q=' + q);
       candidates.push('https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=zh-CN&q=' + q);

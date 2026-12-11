@@ -154,6 +154,26 @@
       border-color: rgba(59, 130, 246, 0.35);
     }
 
+    /* ===== LANGUAGE TOGGLE / TYPING-MODE TOGGLE ===== */
+    .btn-lang {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.28), rgba(168, 85, 247, 0.28));
+      color: #e8edf4;
+      border: 1px solid rgba(139, 124, 247, 0.5);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .btn-lang:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+    }
+
     /* ===== PLAY LESSON BUTTON ===== */
     .btn-play-lesson {
       background: rgba(34, 197, 94, 0.12);
@@ -453,6 +473,102 @@
       -webkit-text-fill-color: transparent;
     }
 
+    /* ===== ENGLISH (CEFR) LEVEL COLORS ===== */
+    .level-btn[data-level="A1"] {
+      border-color: rgba(34, 197, 94, 0.3);
+    }
+
+    .level-btn[data-level="A2"] {
+      border-color: rgba(59, 130, 246, 0.3);
+    }
+
+    .level-btn[data-level="B1"] {
+      border-color: rgba(168, 85, 247, 0.3);
+    }
+
+    .level-btn[data-level="B2"] {
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+
+    .level-btn[data-level="TOEIC"] {
+      border-color: rgba(6, 182, 212, 0.3);
+    }
+
+    .level-btn.active[data-level="A1"] {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: #22c55e;
+      color: #86efac;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.25);
+    }
+
+    .level-btn.active[data-level="A2"] {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: #3b82f6;
+      color: #93c5fd;
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.25);
+    }
+
+    .level-btn.active[data-level="B1"] {
+      background: rgba(168, 85, 247, 0.2);
+      border-color: #a855f7;
+      color: #d8b4fe;
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.25);
+    }
+
+    .level-btn.active[data-level="B2"] {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: #f59e0b;
+      color: #fcd34d;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.25);
+    }
+
+    .level-btn.active[data-level="TOEIC"] {
+      background: rgba(6, 182, 212, 0.2);
+      border-color: #06b6d4;
+      color: #67e8f9;
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
+    }
+
+    .card[data-level="A1"] {
+      border-color: rgba(34, 197, 94, 0.2);
+    }
+
+    .card[data-level="A2"] {
+      border-color: rgba(59, 130, 246, 0.2);
+    }
+
+    .card[data-level="B1"] {
+      border-color: rgba(168, 85, 247, 0.2);
+    }
+
+    .card[data-level="B2"] {
+      border-color: rgba(245, 158, 11, 0.2);
+    }
+
+    .card[data-level="TOEIC"] {
+      border-color: rgba(6, 182, 212, 0.2);
+    }
+
+    .progress-fill[data-level="A1"] {
+      background: linear-gradient(90deg, #22c55e, #86efac);
+    }
+
+    .progress-fill[data-level="A2"] {
+      background: linear-gradient(90deg, #3b82f6, #60a5fa);
+    }
+
+    .progress-fill[data-level="B1"] {
+      background: linear-gradient(90deg, #a855f7, #d8b4fe);
+    }
+
+    .progress-fill[data-level="B2"] {
+      background: linear-gradient(90deg, #f59e0b, #fcd34d);
+    }
+
+    .progress-fill[data-level="TOEIC"] {
+      background: linear-gradient(90deg, #06b6d4, #67e8f9);
+    }
+
     /* ===== CARD ===== */
     .card {
       background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent), var(--surface);
@@ -578,6 +694,15 @@
 
     .hanzi:active {
       transform: scale(0.98);
+    }
+
+    /* Khi hiển thị nghĩa tiếng Việt (chế độ học tiếng Anh) → font thường, cỡ nhỏ hơn */
+    .hanzi.meaning-mode {
+      font-family: "Be Vietnam Pro", system-ui, sans-serif;
+      font-size: clamp(1.4rem, 5.5vw, 2.3rem);
+      font-weight: 600;
+      line-height: 1.35;
+      max-width: 560px;
     }
 
     /* ===== SPEAKER BUTTON ===== */
@@ -2172,7 +2297,7 @@
       <div class="header-top">
         <div class="header-title-group">
           <h1 id="mainTitle">Luyện gõ Pinyin HSK</h1>
-          <p>Gõ pinyin rồi nhấn Enter · Bấm chữ Hán để xem gợi ý</p>
+          <p id="headerSub">Gõ pinyin rồi nhấn Enter · Bấm chữ Hán để xem gợi ý</p>
         </div>
         <div class="header-meta">
           <div class="badge" id="totalBadge">0 từ</div>
@@ -2182,6 +2307,8 @@
         </div>
       </div>
       <div class="header-actions">
+        <button class="btn-lang" id="langToggleBtn" type="button" title="Chuyển giữa giao diện tiếng Trung và tiếng Anh">🌐 Học tiếng Anh</button>
+        <button class="btn-lang" id="enModeToggleBtn" type="button" style="display:none" title="Đổi kiểu luyện gõ tiếng Anh">🔁 Kiểu: Nghĩa → Từ</button>
         <select class="voice-select" id="voiceSelect" title="Chọn giọng phát âm (🔊)"></select>
         <button class="btn-play-lesson" id="playLessonBtn" type="button" title="Nghe toàn bộ bài: từ tiếng Trung → nghĩa tiếng Việt → câu ví dụ">🔊 Nghe cả bài</button>
         <button class="btn-review hidden" id="reviewBtn" type="button">
@@ -2269,20 +2396,9 @@
       </div>
     </div>
 
-    <!-- HSK Level Selector -->
+    <!-- Level Selector (nội dung được tạo bằng JS theo giao diện Trung/Anh) -->
     <div class="level-selector" id="levelSelector">
       <span class="level-label">Cấp độ:</span>
-      <button class="level-btn active" data-level="1" id="levelBtn1">HSK 1</button>
-      <button class="level-btn" data-level="2" id="levelBtn2">HSK 2</button>
-      <button class="level-btn" data-level="3" id="levelBtn3">HSK 3</button>
-      <button class="level-btn" data-level="4" id="levelBtn4">HSK 4</button>
-      <button class="level-btn" data-level="5" id="levelBtn5">HSK 5</button>
-      <button class="level-btn" data-level="6" id="levelBtn6">HSK 6</button>
-      <button class="level-btn" data-level="custom" id="levelBtnCustom">📝 Sổ tay (<span
-          id="customCount">0</span>)</button>
-      <button class="level-btn" data-level="all" id="levelBtnAll">
-        <span class="rainbow-text">✦ Tất cả</span>
-      </button>
     </div>
 
     <!-- Lesson Selector -->
@@ -2315,7 +2431,7 @@
 
         <div class="game-screen" id="gameScreen">
           <div class="word-area">
-            <div class="word-label">Chữ Hán · bấm để xem gợi ý</div>
+            <div class="word-label" id="wordLabel">Chữ Hán · bấm để xem gợi ý</div>
             <div class="hanzi-row">
               <div class="hanzi" id="hanzi" title="Bấm để xem pinyin, nghĩa và ví dụ">—</div>
               <button class="speak-btn" id="speakBtn" type="button" title="Nghe phát âm (🔊)" aria-label="Nghe phát âm">
@@ -2414,6 +2530,13 @@
   <script src="vocab_hsk5.js"></script>
   <script src="vocab_hsk6.js"></script>
 
+  <!-- Load all Oxford 3000 vocab files (giao diện học tiếng Anh) -->
+  <script src="vocab_oxford_a1.js"></script>
+  <script src="vocab_oxford_a2.js"></script>
+  <script src="vocab_oxford_b1.js"></script>
+  <script src="vocab_oxford_b2.js"></script>
+  <script src="vocab_oxford_toeic.js"></script>
+
   <script>
     const TONE_MAP = {
       "ā": "a", "á": "a", "ǎ": "a", "à": "a",
@@ -2432,6 +2555,34 @@
       "5": typeof VOCAB_HSK5 !== 'undefined' ? VOCAB_HSK5 : [],
       "6": typeof VOCAB_HSK6 !== 'undefined' ? VOCAB_HSK6 : [],
     };
+
+    // Dữ liệu Oxford 3000 chia theo cấp độ CEFR (A1, A2, B1, B2) + bộ TOEIC 600
+    const OXFORD_DATA = {
+      "A1": typeof VOCAB_OXFORD_A1 !== 'undefined' ? VOCAB_OXFORD_A1 : [],
+      "A2": typeof VOCAB_OXFORD_A2 !== 'undefined' ? VOCAB_OXFORD_A2 : [],
+      "B1": typeof VOCAB_OXFORD_B1 !== 'undefined' ? VOCAB_OXFORD_B1 : [],
+      "B2": typeof VOCAB_OXFORD_B2 !== 'undefined' ? VOCAB_OXFORD_B2 : [],
+      "TOEIC": typeof VOCAB_OXFORD_TOEIC !== 'undefined' ? VOCAB_OXFORD_TOEIC : [],
+    };
+
+    // ===== CHẾ ĐỘ NGÔN NGỮ =====
+    // LANG = 'zh' → học tiếng Trung (HSK); LANG = 'en' → học tiếng Anh (Oxford 3000)
+    let LANG = 'zh';
+    // Kiểu luyện gõ tiếng Anh: 'vi2en' = hiện nghĩa Việt → gõ từ tiếng Anh;
+    //                          'en2en' = hiện từ tiếng Anh → gõ lại từ.
+    let enTypingMode = 'vi2en';
+
+    function getDataMap() { return LANG === 'en' ? OXFORD_DATA : HSK_DATA; }
+    function getLevels() { return LANG === 'en' ? ['A1', 'A2', 'B1', 'B2', 'TOEIC'] : ['1', '2', '3', '4', '5', '6']; }
+    function isCJK(s) { return /[\u3400-\u9FFF\uF900-\uFAFF]/.test(s || ''); }
+    // Từ có thuộc ngôn ngữ đang học không (tiếng Anh = không có chữ Hán; tiếng Trung = có chữ Hán)
+    function matchesLang(word) { return LANG === 'en' ? !isCJK(word) : isCJK(word); }
+    function langCustomNotes() { return customNotes.filter(function (it) { return matchesLang(it.word); }); }
+    function langReviewSize() {
+      let n = 0;
+      reviewMap.forEach(function (it) { if (matchesLang(it.word)) n++; });
+      return n;
+    }
 
     const el = {
       totalBadge: document.getElementById("totalBadge"),
@@ -2482,6 +2633,10 @@
       finishMsg: document.getElementById("finishMsg"),
       goReviewBtn: document.getElementById("goReviewBtn"),
       submitBtn: document.getElementById("submitBtn"),
+      wordLabel: document.getElementById("wordLabel"),
+      headerSub: document.getElementById("headerSub"),
+      langToggleBtn: document.getElementById("langToggleBtn"),
+      enModeToggleBtn: document.getElementById("enModeToggleBtn"),
     };
 
     // ===== TEXT-TO-SPEECH (Web Speech API) =====
@@ -2617,7 +2772,7 @@
           const voices = (typeof speechSynthesis !== 'undefined') ? speechSynthesis.getVoices() : [];
           ttsVoice = (voices || []).find(v => v.name === val) || null;
         }
-        speakWord("你好");
+        speakWord(LANG === 'en' ? "hello" : "你好");
       });
     }
 
@@ -2739,6 +2894,43 @@
       tryNext(0);
     }
 
+    // Đọc tiếng Anh: proxy (Vercel) → Google TTS (tl=en) → giọng máy en-US
+    function speakEnglishText(text, btnEl, onEndCallback) {
+      unlockMobileAudio();
+      const cleanText = getCleanTTSWord(text);
+      if (!cleanText) {
+        if (onEndCallback) onEndCallback();
+        return;
+      }
+
+      if (currentAudio) {
+        try { currentAudio.pause(); currentAudio.currentTime = 0; } catch (e) {}
+      }
+      if (typeof speechSynthesis !== 'undefined') {
+        try { speechSynthesis.cancel(); } catch (e) {}
+      }
+
+      if (btnEl) btnEl.classList.add('speaking');
+
+      const done = () => {
+        if (btnEl) btnEl.classList.remove('speaking');
+        if (onEndCallback) onEndCallback();
+      };
+
+      const urls = [];
+      if (TTS_PROXY) urls.push(ttsProxyUrl('en', cleanText));
+      urls.push(`https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(cleanText)}&tl=en&client=tw-ob`);
+
+      const tryNext = (idx) => {
+        if (idx >= urls.length) {
+          speakWebSpeechReliable(cleanText, 'en-US', 0.95, 1.0, null, done);
+          return;
+        }
+        playAudioUrl(urls[idx], () => tryNext(idx + 1), done);
+      };
+      tryNext(0);
+    }
+
     // ===== RELIABLE WEB SPEECH (polling-based, works on mobile) =====
     // Event 'onend' của SpeechSynthesisUtterance không đáng tin cậy trên điện thoại
     // (iOS Safari, một số Android). Dùng polling speechSynthesis.speaking thay thế.
@@ -2810,7 +3002,11 @@
     }
 
     function speakWord(text) {
-      speakChineseText(text, el.speakBtn);
+      if (LANG === 'en') {
+        speakEnglishText(text, el.speakBtn);
+      } else {
+        speakChineseText(text, el.speakBtn);
+      }
     }
 
     // ===== PROMISE HELPERS for sequential playback =====
@@ -3017,6 +3213,34 @@
       await speakWebSpeechPromise(clean, 'vi-VN', viVoice, 0.92, 1.0, isStopped);
     }
 
+    // Đọc tiếng Anh (dùng cho "Nghe cả bài"): proxy → Google TTS (tl=en) → giọng máy en-US
+    async function speakEnglishPromise(text, isStopped) {
+      const clean = getCleanTTSWord(text);
+      if (!clean || (isStopped && isStopped())) return;
+
+      const urls = [];
+      if (TTS_PROXY) urls.push(ttsProxyUrl('en', clean));
+      urls.push(`https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(clean)}&tl=en&client=tw-ob`);
+
+      for (const url of urls) {
+        if (isStopped && isStopped()) return;
+        try {
+          if (await playAudioUrlPromise(url, 20000, isStopped)) return;
+        } catch (e) {}
+      }
+      if (isStopped && isStopped()) return;
+
+      if (typeof speechSynthesis === 'undefined') return;
+      const voices = speechSynthesis.getVoices() || [];
+      const enVoice = voices.find(v => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('en')) || null;
+      await speakWebSpeechPromise(clean, 'en-US', enVoice, 0.95, 1.0, isStopped);
+    }
+
+    // Đọc phần "từ / câu ví dụ" theo ngôn ngữ đang học
+    function speakTargetPromise(text, isStopped) {
+      return LANG === 'en' ? speakEnglishPromise(text, isStopped) : speakChinesePromise(text, isStopped);
+    }
+
     // ===== LESSON AUDIO PLAYBACK (Từ → Nghĩa → Ví dụ) =====
     let lessonAudioPlaying = false;
     let lessonAudioStopRequested = false;
@@ -3051,7 +3275,9 @@
       } else {
         btn.innerHTML = "🔊 Nghe cả bài";
         btn.classList.remove("playing");
-        btn.title = "Nghe toàn bộ bài: từ tiếng Trung → nghĩa tiếng Việt → câu ví dụ";
+        btn.title = LANG === 'en'
+          ? "Nghe toàn bộ bài: từ tiếng Anh → nghĩa tiếng Việt → câu ví dụ"
+          : "Nghe toàn bộ bài: từ tiếng Trung → nghĩa tiếng Việt → câu ví dụ";
       }
     }
 
@@ -3089,8 +3315,8 @@
         try {
           highlightVocabItem(word.word);
 
-          // 1. Đọc từ tiếng Trung
-          await speakChinesePromise(word.word, isStopped);
+          // 1. Đọc từ (tiếng Trung hoặc tiếng Anh tuỳ giao diện)
+          await speakTargetPromise(word.word, isStopped);
           if (isStopped()) break;
           await sleep(350);
           if (isStopped()) break;
@@ -3104,11 +3330,11 @@
             if (isStopped()) break;
           }
 
-          // 3. Đọc câu ví dụ tiếng Trung (ví dụ đầu tiên)
+          // 3. Đọc câu ví dụ (tiếng Trung hoặc tiếng Anh tuỳ giao diện)
           if (word.examples && word.examples.length > 0 && word.examples[0].sentence) {
             const firstSentence = word.examples[0].sentence.split(/\n+/)[0].trim();
             if (firstSentence) {
-              await speakChinesePromise(firstSentence, isStopped);
+              await speakTargetPromise(firstSentence, isStopped);
               if (isStopped()) break;
               await sleep(500);
             }
@@ -3169,7 +3395,7 @@
     }
 
     function updateReviewBadge() {
-      const count = reviewMap.size;
+      const count = langReviewSize();
       el.reviewCount.textContent = count;
       el.reviewBtn.classList.toggle('hidden', count === 0 && !isReviewMode);
       if (isReviewMode) {
@@ -3177,12 +3403,13 @@
       }
       // Also update finish screen review button visibility
       if (el.goReviewBtn) {
-        el.goReviewBtn.style.display = (reviewMap.size > 0) ? '' : 'none';
+        el.goReviewBtn.style.display = (count > 0) ? '' : 'none';
       }
     }
 
     function startReviewMode() {
-      if (reviewMap.size === 0) return;
+      const langWords = [...reviewMap.values()].filter(it => matchesLang(it.word));
+      if (langWords.length === 0) return;
       stopLessonAudio();
       isReviewMode = true;
 
@@ -3196,8 +3423,8 @@
       el.mainTitle.textContent = '🔖 Chế độ Ôn lại';
       el.skipBtn.textContent = 'Bỏ qua (giữ lại)';
 
-      // Build queue from reviewMap
-      VOCAB = [...reviewMap.values()];
+      // Build queue from reviewMap (chỉ từ thuộc ngôn ngữ đang học)
+      VOCAB = langWords;
       queue = shuffle(VOCAB);
       currentIndex = 0;
       completedWords = new Set();
@@ -3300,7 +3527,7 @@
     }
 
     function updateCustomCount() {
-      const count = customNotes.length;
+      const count = langCustomNotes().length;
       const countEl = document.getElementById("customCount");
       const nbCountEl = document.getElementById("notebookCount");
       const btnPractice = document.getElementById("btnPracticeCustom");
@@ -3314,7 +3541,7 @@
       if (!container) return;
       container.innerHTML = "";
 
-      if (customNotes.length === 0) {
+      if (langCustomNotes().length === 0) {
         container.innerHTML = `
           <div style="text-align:center;padding:30px;color:var(--muted);font-size:0.9rem;">
             Chưa có từ vựng nào trong sổ tay.<br>Hãy điền từ mới ở biểu mẫu trên để thêm!
@@ -3324,6 +3551,7 @@
       }
 
       customNotes.forEach((item, index) => {
+        if (!matchesLang(item.word)) return;
         const div = document.createElement("div");
         div.className = "note-item";
         const meaningStr = (item.meanings && item.meanings.length) ? item.meanings.join(" · ") : "";
@@ -3492,6 +3720,36 @@
       return answers;
     }
 
+    // ===== SO KHỚP ĐÁP ÁN TIẾNG ANH =====
+    function normEn(s) {
+      return String(s || '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
+    }
+    function stripEn(s) {
+      return normEn(s).replace(/[^a-z']/g, '');
+    }
+    // Các đáp án được chấp nhận cho 1 từ tiếng Anh (tách "a, an" → "a", "an", ...)
+    function acceptedAnswersEn(word) {
+      const set = new Set();
+      const raw = (word && word.word) || '';
+      const candidates = [raw].concat(raw.split(/[,;/]/));
+      candidates.forEach(c => {
+        const n = normEn(c);
+        if (n) set.add(n);
+      });
+      return set;
+    }
+    function checkEnAnswer(userInput, word) {
+      const answers = acceptedAnswersEn(word);
+      const a = normEn(userInput);
+      if (answers.has(a)) return true;
+      const b = stripEn(userInput);
+      if (!b) return false;
+      for (const ans of answers) {
+        if (stripEn(ans) === b) return true;
+      }
+      return false;
+    }
+
     function updateProgress() {
       const total = queue.length;
       const done = currentIndex;
@@ -3570,7 +3828,11 @@
     }
 
     function speakWordDetail(text) {
-      speakChineseText(text, el.detailSpeakBtn);
+      if (LANG === 'en') {
+        speakEnglishText(text, el.detailSpeakBtn);
+      } else {
+        speakChineseText(text, el.detailSpeakBtn);
+      }
     }
 
     function updateVocabListHighlight() {
@@ -3626,12 +3888,12 @@
         updateProgress();
         // Finish screen text based on mode
         if (isReviewMode) {
-          if (reviewMap.size === 0) {
+          if (langReviewSize() === 0) {
             el.finishTitle.textContent = 'Tuyệt vời! 🎉';
             el.finishMsg.innerHTML = 'Bạn đã nhớ <strong>tất cả</strong> từ cần ôn!<br>Danh sách ôn lại đã trống.';
           } else {
             el.finishTitle.textContent = 'Hết lượt ôn!';
-            el.finishMsg.innerHTML = `Còn <strong>${reviewMap.size} từ</strong> chưa nhớ.<br>Tiếp tục luyện tập nào!`;
+            el.finishMsg.innerHTML = `Còn <strong>${langReviewSize()} từ</strong> chưa nhớ.<br>Tiếp tục luyện tập nào!`;
           }
         } else {
           el.finishTitle.textContent = 'Hoàn thành! 🎉';
@@ -3645,14 +3907,34 @@
       el.finishScreen.classList.remove("visible");
 
       const word = getCurrentWord();
-      el.hanzi.textContent = word.word;
       renderHint(word);
+
+      if (LANG === 'en') {
+        // Giao diện tiếng Anh: 2 kiểu gõ, KHÔNG tự đọc để không lộ đáp án
+        if (enTypingMode === 'en2en') {
+          el.hanzi.classList.remove('meaning-mode');
+          el.hanzi.textContent = word.word;
+          el.wordLabel.textContent = 'Từ tiếng Anh · bấm để xem gợi ý';
+        } else {
+          const meaningText = (word.meanings && word.meanings.length) ? word.meanings.join('; ') : word.word;
+          el.hanzi.classList.add('meaning-mode');
+          el.hanzi.textContent = meaningText;
+          el.wordLabel.textContent = 'Nghĩa tiếng Việt · hãy gõ từ tiếng Anh';
+        }
+      } else {
+        el.hanzi.classList.remove('meaning-mode');
+        el.hanzi.textContent = word.word;
+        el.wordLabel.textContent = 'Chữ Hán · bấm để xem gợi ý';
+      }
+
       el.pinyinInput.value = "";
       el.pinyinInput.focus();
       updateProgress();
 
-      // Auto-speak after a short delay so the word renders first
-      setTimeout(() => speakWord(word.word), 250);
+      // Auto-speak after a short delay so the word renders first (chỉ tiếng Trung)
+      if (LANG !== 'en') {
+        setTimeout(() => speakWord(word.word), 250);
+      }
     }
 
     function markWrong(message) {
@@ -3704,6 +3986,16 @@
       const rawInput = el.pinyinInput.value.trim();
       if (!rawInput) return;
 
+      // Giao diện tiếng Anh: so khớp với từ tiếng Anh
+      if (LANG === 'en') {
+        if (checkEnAnswer(rawInput, word)) {
+          markCorrect();
+        } else {
+          markWrong("Sai rồi, thử lại nhé!");
+        }
+        return;
+      }
+
       const input = toHalfWidth(rawInput);
       const userHanzi = cleanHanzi(input);
 
@@ -3754,7 +4046,7 @@
     function setLevel(level) {
       stopLessonAudio();
       currentLevel = level;
-      try { localStorage.setItem('hsk_last_level', level); } catch (e) { }
+      try { localStorage.setItem(LANG === 'en' ? 'oxford_last_level' : 'hsk_last_level', level); } catch (e) { }
 
       // Update active button
       document.querySelectorAll(".level-btn").forEach(btn => {
@@ -3766,7 +4058,7 @@
       el.progressFill.dataset.level = level;
 
       // Update title and sidebar
-      const titleMap = {
+      const zhTitleMap = {
         "1": "Luyện gõ Pinyin HSK 1",
         "2": "Luyện gõ Pinyin HSK 2",
         "3": "Luyện gõ Pinyin HSK 3",
@@ -3776,7 +4068,16 @@
         "custom": "Luyện gõ Pinyin · Sổ tay từ vựng",
         "all": "Luyện gõ Pinyin · Tất cả HSK"
       };
-      const sidebarMap = {
+      const enTitleMap = {
+        "A1": "Luyện từ vựng tiếng Anh A1",
+        "A2": "Luyện từ vựng tiếng Anh A2",
+        "B1": "Luyện từ vựng tiếng Anh B1",
+        "B2": "Luyện từ vựng tiếng Anh B2",
+        "TOEIC": "Luyện từ vựng TOEIC 600",
+        "custom": "Luyện từ vựng tiếng Anh · Sổ tay",
+        "all": "Luyện từ vựng tiếng Anh · Tất cả"
+      };
+      const zhSidebarMap = {
         "1": "Danh sách HSK 1",
         "2": "Danh sách HSK 2",
         "3": "Danh sách HSK 3",
@@ -3786,19 +4087,29 @@
         "custom": "Sổ tay từ vựng",
         "all": "Tất cả HSK 1-6"
       };
-      el.mainTitle.textContent = titleMap[level] || "Luyện gõ Pinyin HSK";
+      const enSidebarMap = {
+        "A1": "Danh sách A1",
+        "A2": "Danh sách A2",
+        "B1": "Danh sách B1",
+        "B2": "Danh sách B2",
+        "TOEIC": "Danh sách TOEIC 600",
+        "custom": "Sổ tay từ vựng",
+        "all": "Tất cả A1–TOEIC"
+      };
+      const titleMap = LANG === 'en' ? enTitleMap : zhTitleMap;
+      const sidebarMap = LANG === 'en' ? enSidebarMap : zhSidebarMap;
+      el.mainTitle.textContent = titleMap[level] || "Luyện từ vựng";
       el.sidebarTitle.textContent = sidebarMap[level] || "Danh sách";
 
       // Load vocab
+      const dataMap = getDataMap();
       if (level === "custom") {
-        VOCAB = customNotes.length > 0 ? customNotes : [];
+        const notes = langCustomNotes();
+        VOCAB = notes.length > 0 ? notes : [];
       } else if (level === "all") {
-        VOCAB = [].concat(
-          HSK_DATA["1"], HSK_DATA["2"], HSK_DATA["3"],
-          HSK_DATA["4"], HSK_DATA["5"], HSK_DATA["6"]
-        );
+        VOCAB = getLevels().reduce((acc, l) => acc.concat(dataMap[l] || []), []);
       } else {
-        VOCAB = HSK_DATA[level] || [];
+        VOCAB = dataMap[level] || [];
       }
 
       const count = VOCAB.length;
@@ -3808,7 +4119,8 @@
       // Restore saved lesson for this level
       if (level !== 'all' && level !== 'custom') {
         try {
-          const savedLesson = parseInt(localStorage.getItem('hsk_lesson_' + level) || '0');
+          const lessonKey = (LANG === 'en' ? 'oxford_lesson_' : 'hsk_lesson_') + level;
+          const savedLesson = parseInt(localStorage.getItem(lessonKey) || '0');
           const totalLessons = Math.ceil(VOCAB.length / LESSON_SIZE);
           currentLesson = (savedLesson >= 0 && savedLesson < totalLessons) ? savedLesson : 0;
         } catch (e) { currentLesson = 0; }
@@ -3821,18 +4133,131 @@
       startNewRound();
     }
 
-    // Level button events
-    document.querySelectorAll(".level-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const level = btn.dataset.level;
-        if (level === currentLevel) {
-          // Re-shuffle if same level clicked
-          startNewRound();
-        } else {
-          setLevel(level);
+    // Tạo các nút chọn cấp độ theo giao diện Trung/Anh
+    function renderLevelSelector() {
+      const container = document.getElementById('levelSelector');
+      if (!container) return;
+      let html = '<span class="level-label">Cấp độ:</span>';
+      if (LANG === 'en') {
+        ['A1', 'A2', 'B1', 'B2', 'TOEIC'].forEach(lv => {
+          html += `<button class="level-btn" data-level="${lv}">${lv}</button>`;
+        });
+      } else {
+        for (let i = 1; i <= 6; i++) {
+          html += `<button class="level-btn" data-level="${i}">HSK ${i}</button>`;
         }
+      }
+      html += '<button class="level-btn" data-level="custom">📝 Sổ tay (<span id="customCount">0</span>)</button>';
+      html += '<button class="level-btn" data-level="all"><span class="rainbow-text">✦ Tất cả</span></button>';
+      container.innerHTML = html;
+
+      container.querySelectorAll('.level-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const level = btn.dataset.level;
+          if (level === currentLevel) {
+            startNewRound();
+          } else {
+            setLevel(level);
+          }
+        });
       });
-    });
+      updateCustomCount();
+    }
+
+    // ===== CHUYỂN GIAO DIỆN TRUNG ↔ ANH =====
+    function applyLangUI() {
+      const isEn = LANG === 'en';
+
+      // Nút chuyển giao diện
+      if (el.langToggleBtn) el.langToggleBtn.textContent = isEn ? '🀄 Học tiếng Trung' : '🌐 Học tiếng Anh';
+
+      // Nút đổi kiểu gõ tiếng Anh (chỉ hiện ở giao diện tiếng Anh)
+      if (el.enModeToggleBtn) {
+        el.enModeToggleBtn.style.display = isEn ? '' : 'none';
+        el.enModeToggleBtn.textContent = enTypingMode === 'en2en' ? '🔁 Kiểu: Từ → Từ' : '🔁 Kiểu: Nghĩa → Từ';
+      }
+
+      // Phụ đề header
+      if (el.headerSub) {
+        if (!isEn) {
+          el.headerSub.textContent = 'Gõ pinyin rồi nhấn Enter · Bấm chữ Hán để xem gợi ý';
+        } else if (enTypingMode === 'en2en') {
+          el.headerSub.textContent = 'Gõ lại đúng từ tiếng Anh · Bấm từ để xem gợi ý';
+        } else {
+          el.headerSub.textContent = 'Nhìn nghĩa tiếng Việt và gõ từ tiếng Anh · Bấm nghĩa để xem gợi ý';
+        }
+      }
+
+      // Nút "Bài đọc" chỉ dành cho tiếng Trung
+      const readingBtn = document.getElementById('openReadingBtn');
+      if (readingBtn) readingBtn.style.display = isEn ? 'none' : '';
+
+      // Chọn giọng đọc chỉ áp dụng cho tiếng Trung
+      const vs = document.getElementById('voiceSelect');
+      if (vs) vs.style.display = isEn ? 'none' : '';
+
+      // Ô nhập
+      if (el.pinyinInput) el.pinyinInput.placeholder = isEn ? 'Nhập từ tiếng Anh vào đây...' : 'Nhập pinyin vào đây...';
+
+      // Form sổ tay
+      const noteHanzi = document.getElementById('noteHanzi');
+      const notePinyin = document.getElementById('notePinyin');
+      const noteMeaning = document.getElementById('noteMeaning');
+      const noteExample = document.getElementById('noteExample');
+      const formTitle = document.querySelector('#addNoteForm h3');
+      if (isEn) {
+        if (formTitle) formTitle.textContent = '＋ Thêm từ tiếng Anh vào sổ tay';
+        if (noteHanzi) noteHanzi.placeholder = 'Từ tiếng Anh (ví dụ: beautiful)';
+        if (notePinyin) notePinyin.placeholder = 'Phiên âm (ví dụ: /ˈbjuːtɪfl/)';
+        if (noteMeaning) noteMeaning.placeholder = 'Nghĩa tiếng Việt (ví dụ: Đẹp, xinh)';
+        if (noteExample) noteExample.placeholder = 'Ghi chú / Ví dụ (ví dụ: a beautiful day)';
+      } else {
+        if (formTitle) formTitle.textContent = '＋ Thêm từ mới ngoài HSK vào sổ tay';
+        if (noteHanzi) noteHanzi.placeholder = 'Chữ Hán (ví dụ: 学习)';
+        if (notePinyin) notePinyin.placeholder = 'Pinyin (ví dụ: xuéxí)';
+        if (noteMeaning) noteMeaning.placeholder = 'Nghĩa tiếng Việt (ví dụ: Học tập)';
+        if (noteExample) noteExample.placeholder = 'Ghi chú / Ví dụ (ví dụ: 我喜欢学习中文。)';
+      }
+    }
+
+    function setLang(lang) {
+      if (lang === LANG) return;
+      stopLessonAudio();
+
+      // Thoát chế độ Ôn lại nếu đang bật (tránh lẫn từ của ngôn ngữ khác)
+      if (isReviewMode) {
+        isReviewMode = false;
+        el.reviewBanner.classList.remove('show');
+        el.levelSelector.style.display = '';
+        el.reviewBtn.classList.remove('active');
+        el.skipBtn.textContent = 'Bỏ qua (→ Ôn lại)';
+      }
+
+      LANG = lang;
+      try { localStorage.setItem('hsk_lang', lang); } catch (e) { }
+
+      applyLangUI();
+      renderLevelSelector();
+
+      const levels = getLevels();
+      let saved = null;
+      try { saved = localStorage.getItem(LANG === 'en' ? 'oxford_last_level' : 'hsk_last_level'); } catch (e) { }
+      const level = (saved && (levels.indexOf(saved) !== -1 || saved === 'custom' || saved === 'all')) ? saved : levels[0];
+      setLevel(level);
+      updateReviewBadge();
+    }
+
+    if (el.langToggleBtn) {
+      el.langToggleBtn.addEventListener('click', () => setLang(LANG === 'en' ? 'zh' : 'en'));
+    }
+    if (el.enModeToggleBtn) {
+      el.enModeToggleBtn.addEventListener('click', () => {
+        enTypingMode = enTypingMode === 'en2en' ? 'vi2en' : 'en2en';
+        try { localStorage.setItem('oxford_typing_mode', enTypingMode); } catch (e) { }
+        applyLangUI();
+        showWord();
+      });
+    }
 
     el.hanzi.addEventListener("click", () => {
       el.hintPanel.classList.toggle("visible");
@@ -3968,7 +4393,7 @@
         container.classList.add('hidden');
         return;
       }
-      const allLevelVocab = HSK_DATA[level] || [];
+      const allLevelVocab = getDataMap()[level] || [];
       const totalLessons = Math.ceil(allLevelVocab.length / LESSON_SIZE);
       if (totalLessons <= 1) { container.classList.add('hidden'); return; }
       container.classList.remove('hidden');
@@ -4017,7 +4442,8 @@
 
     function setLesson(lessonIdx) {
       currentLesson = lessonIdx;
-      try { localStorage.setItem('hsk_lesson_' + currentLevel, lessonIdx); } catch (e) { }
+      const lessonKey = (LANG === 'en' ? 'oxford_lesson_' : 'hsk_lesson_') + currentLevel;
+      try { localStorage.setItem(lessonKey, lessonIdx); } catch (e) { }
       renderLessonSelector(currentLevel);
       startNewRound();
     }
@@ -4160,8 +4586,17 @@
       if (tab) renderReading(parseInt(tab.dataset.rlevel));
     });
 
-    // ===== RESTORE LAST LEVEL =====
-    var _savedLevel = localStorage.getItem('hsk_last_level') || '1';
+    // ===== KHỞI TẠO: khôi phục ngôn ngữ + cấp độ đã lưu =====
+    try { LANG = localStorage.getItem('hsk_lang') || 'zh'; } catch (e) { }
+    try { enTypingMode = localStorage.getItem('oxford_typing_mode') || 'vi2en'; } catch (e) { }
+    applyLangUI();
+    renderLevelSelector();
+    var _levels = getLevels();
+    var _savedLevel = null;
+    try { _savedLevel = localStorage.getItem(LANG === 'en' ? 'oxford_last_level' : 'hsk_last_level'); } catch (e) { }
+    if (!_savedLevel || (_levels.indexOf(_savedLevel) === -1 && _savedLevel !== 'custom' && _savedLevel !== 'all')) {
+      _savedLevel = _levels[0];
+    }
     setLevel(_savedLevel);
     updateReviewBadge();
   </script>
