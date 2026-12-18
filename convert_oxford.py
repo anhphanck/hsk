@@ -12,7 +12,7 @@ sys.stdout.reconfigure(encoding='utf-8')
 import openpyxl
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-XLSX = os.path.join(BASE, "Oxford_3000_TOEIC_600_Bien_tap_batch_9.xlsx")
+XLSX = os.path.join(BASE, "Oxford_3000_TOEIC_600_bien_tap_dot_22_muc_966_1025.xlsx")
 
 
 def clean_str(v):
